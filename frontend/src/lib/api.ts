@@ -53,7 +53,7 @@ export interface AnalyzeInput {
 
 export interface EvidenceItem {
   id: string;
-  source: "text" | "url" | "ocr" | "intel";
+  source: "text" | "url" | "ocr" | "intel" | "ml";
   title: string;
   reason: string;
   snippet: string;
@@ -90,7 +90,10 @@ export interface ScanResult {
   intel: { label: string; detail: string; status: "on" | "off" };
 }
 
-export interface HistoryItem extends Pick<ScanResult, "id" | "createdAt" | "score" | "band" | "category" | "inputType" | "summary"> {}
+export interface HistoryItem extends Pick<ScanResult, "id" | "createdAt" | "score" | "band" | "category" | "inputType" | "summary"> {
+  /** Local placeholder shown when the API is unreachable. */
+  demo?: boolean;
+}
 
 interface BackendScanResponse {
   id: string;
@@ -102,11 +105,11 @@ interface BackendScanResponse {
   category: string | null;
   uncertainty: { level: "low" | "medium" | "high"; reasons: string[] };
   modules: { text: number; url: number; ocr_confidence: number | null };
-  evidence: Array<{ id: string; source: "text" | "url" | "ocr" | "intel"; reason: string; snippet: string; weight: number }>;
+  evidence: Array<{ id: string; source: "text" | "url" | "ocr" | "intel" | "ml"; reason: string; snippet: string; weight: number }>;
   extracted: { urls: string[]; emails: string[]; phones: string[]; domains: string[] };
   recommendations: string[];
   disclaimer: string;
-  mode: "rules" | "ml" | "demo";
+  mode: "rules" | "ml" | "rules+ml" | "demo";
   /** External source checks; returned on scan creation only. */
   sources?: Array<{ source: string; status: string; checked_at: string; detail: string; evidence_count: number }>;
   ocr_text: string | null;
@@ -147,9 +150,10 @@ function mapModuleScores(modules: BackendScanResponse["modules"]): ScanResult["m
   const result: ScanResult["modules"] = [
     { name: "Message signals", score: modules.text, label: modules.text > 50 ? "Strong pressure language" : modules.text > 20 ? "Some urgency detected" : "No urgency language", color: "coral" },
     { name: "Link structure", score: modules.url, label: modules.url > 50 ? "Suspicious URL structure" : modules.url > 20 ? "Minor URL anomalies" : "No suspicious link", color: "amber" },
-    { name: "Context match", score: Math.max(modules.text, modules.url), label: "Known scam pattern", color: "violet" },
-    { name: "Safety checks", score: modules.ocr_confidence !== null ? Math.round(modules.ocr_confidence * 100) : 0, label: modules.ocr_confidence !== null ? "OCR confidence" : "Low-risk context", color: "mint" },
   ];
+  if (modules.ocr_confidence !== null) {
+    result.push({ name: "OCR read quality", score: Math.round(modules.ocr_confidence * 100), label: "Screenshot text clarity (not risk)", color: "mint" });
+  }
   return result;
 }
 
@@ -180,7 +184,10 @@ function mapEntities(extracted: BackendScanResponse["extracted"]): string[] {
 }
 
 function formatDate(dateString: string): string {
-  const date = new Date(dateString);
+  // Backend timestamps are naive UTC; mark them so the browser stops
+  // treating them as local time.
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(dateString);
+  const date = new Date(hasZone ? dateString : `${dateString}Z`);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffHours = diffMs / (1000 * 60 * 60);
@@ -387,7 +394,7 @@ function saveDemoHistory(result: ScanResult): void {
   if (typeof localStorage === "undefined") return;
   try {
     const current = JSON.parse(localStorage.getItem(historyStorageKey) ?? "[]") as HistoryItem[];
-    const item: HistoryItem = { id: result.id, createdAt: result.createdAt, score: result.score, band: result.band, category: result.category, inputType: result.inputType, summary: result.summary };
+    const item: HistoryItem = { id: result.id, createdAt: result.createdAt, score: result.score, band: result.band, category: result.category, inputType: result.inputType, summary: result.summary, demo: result.mode === "demo" };
     localStorage.setItem(historyStorageKey, JSON.stringify([item, ...current.filter((entry) => entry.id !== item.id)].slice(0, 30)));
   } catch {
     // Demo persistence is best-effort only.
@@ -414,9 +421,7 @@ export async function analyzeScan(input: AnalyzeInput): Promise<ScanResult> {
     });
     if (response.ok) {
       const backendResult = (await response.json()) as BackendScanResponse;
-      const result = convertBackendResponse(backendResult);
-      saveDemoHistory(result);
-      return result;
+      return convertBackendResponse(backendResult);
     }
     const error = await toApiError(response);
     // 4xx means the request itself was rejected (validation, rate limit).
@@ -540,9 +545,9 @@ const mockResult: ScanResult = {
 };
 
 const mockHistory: HistoryItem[] = [
-  { id: "scan_9f18d", createdAt: "Today · 2:14 PM", score: 78, band: "high", category: "Credential harvesting", inputType: "paste", summary: "Urgent account warning asking for a one-time code." },
-  { id: "scan_71be2", createdAt: "Yesterday · 6:42 PM", score: 41, band: "medium", category: "Suspicious promotion", inputType: "url", summary: "Giveaway page with a shortened link and payment prompt." },
-  { id: "scan_2ab90", createdAt: "Oct 06 · 11:09 AM", score: 9, band: "low", category: "No strong indicators", inputType: "screenshot", summary: "Club event poster with a verified campus contact." },
+  { id: "scan_9f18d", createdAt: "Today · 2:14 PM", score: 78, band: "high", category: "Credential harvesting", inputType: "paste", summary: "Urgent account warning asking for a one-time code.", demo: true },
+  { id: "scan_71be2", createdAt: "Yesterday · 6:42 PM", score: 41, band: "medium", category: "Suspicious promotion", inputType: "url", summary: "Giveaway page with a shortened link and payment prompt.", demo: true },
+  { id: "scan_2ab90", createdAt: "Oct 06 · 11:09 AM", score: 9, band: "low", category: "No strong indicators", inputType: "screenshot", summary: "Club event poster with a verified campus contact.", demo: true },
 ];
 
 export function getMockResult(kind: InputKind, id = `scan_${Math.random().toString(16).slice(2, 8)}`): ScanResult {
