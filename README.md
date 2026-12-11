@@ -47,7 +47,7 @@ its work — every point traced back to a named, human-readable receipt.
 [Contributing](#contributing)
 
 > **Status:** working local MVP under active development. Backend (247 tests) and
-> frontend (21 tests) suites pass and the production build succeeds.
+> frontend (23 tests) suites pass and the production build succeeds.
 
 </div>
 
@@ -113,6 +113,12 @@ with no login and no paid services.
 
 ## Key Features
 
+🎭 **An interface built around one character** — a 3D buddy (one WebGL canvas,
+lazy-loaded, pointer-aware) that reads idle, thinking, alarmed or relieved as the
+verdict lands, plus a scan animation that assembles a shield out of your own text.
+Everything else stays quiet: verdict first, receipts on demand, and a
+[shareable verdict card](docs/UI-REDESIGN.md) for the group chat.
+
 🔍 **Multi-input scanning** — Paste a message (up to 10,000 chars), submit a URL
 (up to 2,048 chars), or upload a screenshot. Uploads also accept optional
 accompanying text or a URL in the same request. You get one unified result shape
@@ -155,18 +161,49 @@ uploaded images are never served back or retained.
 
 ## Screenshots and Demo
 
-> **Placeholder.** No screenshots are checked into the repository yet. When UI captures
-> are added, place them under `docs/screenshots/` and embed them here, for example:
->
-> ```markdown
-> ![Scan input view](docs/screenshots/scan-view.png)
-> ![Result with evidence receipts](docs/screenshots/result-view.png)
-> ![Scan history](docs/screenshots/history-view.png)
-> ```
->
-> Until then, the fastest demo is running the stack locally (see
-> [Installation](#installation-and-local-setup)) and opening the interactive API docs
-> at `http://127.0.0.1:8000/docs`.
+Captured from a production build (`npm run build && npm run preview`).
+
+| Onboarding | Scan |
+|---|---|
+| ![Onboarding](docs/screenshots/01-onboarding.jpg) | ![Scan view](docs/screenshots/02-scan.jpg) |
+
+**The scan moment.** While the analysis runs, the pasted words stream through a
+filtering beam, dissolve into particles, and assemble into a shield — which cracks
+open when the verdict is bad.
+
+| Assembling | Cracked on a high-risk verdict |
+|---|---|
+| ![Shield assembling](docs/screenshots/03-analysis-assembling.jpg) | ![Shield cracked](docs/screenshots/04-analysis-cracked.jpg) |
+
+**Result, verdict first.** Three words, one action, then the receipts behind a
+Simple/Expert toggle, then helplines.
+
+| Verdict | Receipts (Simple) |
+|---|---|
+| ![Verdict screen](docs/screenshots/05-result-verdict.jpg) | ![Receipts](docs/screenshots/06-result-receipts.jpg) |
+
+| Expert detail | Helplines |
+|---|---|
+| ![Expert view](docs/screenshots/07-result-expert.jpg) | ![Helplines](docs/screenshots/08-result-helplines.jpg) |
+
+**Shareable verdict card** — 1080 × 1350, drawn in the browser, nothing uploaded.
+
+![Shareable verdict card](docs/screenshots/09-share-card.jpg)
+
+| Safe verdict | History |
+|---|---|
+| ![Safe result](docs/screenshots/10-result-safe.jpg) | ![History](docs/screenshots/11-history.jpg) |
+
+**Light theme + Hindi**, and the mobile layout:
+
+| Light / Hindi | Mobile result |
+|---|---|
+| ![Light theme and Hindi](docs/screenshots/12-scan-light-hindi.jpg) | ![Mobile result](docs/screenshots/13-result-mobile.jpg) |
+
+![Mobile scan](docs/screenshots/14-scan-mobile.jpg)
+
+What changed in the interface pass, and why, is written up in
+[`docs/UI-REDESIGN.md`](docs/UI-REDESIGN.md).
 
 ---
 
@@ -177,6 +214,8 @@ uploaded images are never served back or retained.
 | Frontend | **React 18 + TypeScript 5.6** | Scan / result / history views, client-side validation, toasts |
 | Frontend | **Vite 6** | Dev server (`:3000`), production bundling |
 | Frontend | **lucide-react** | Icon set used across the UI |
+| Frontend | **three.js + react-three-fiber + drei** | The single 3D buddy: one lazy-loaded canvas, four moods, static SVG fallback |
+| Frontend | **Canvas 2D** | The scan spectacle and the shareable verdict card, both client-side |
 | Backend | **FastAPI 0.111 (Python 3.13)** | REST API, request validation, error shaping, OpenAPI docs |
 | Backend | **Uvicorn** | ASGI server (`:8000`) |
 | Backend | **Pydantic v2 + pydantic-settings** | Schemas and environment-driven configuration |
@@ -187,7 +226,7 @@ uploaded images are never served back or retained.
 | API glue | **Fetch + `VITE_API_BASE`** | UI-to-backend calls; multipart upload for screenshots |
 | Rate limiting | **SlowAPI** | 30 requests/minute on write endpoints |
 | Testing | **pytest + pytest-asyncio + httpx (backend)** | 10 test modules incl. API, DB, upload, privacy, intel suites |
-| Testing | **Vitest + Testing Library + jsdom (frontend)** | API-client mapping and full app-flow tests incl. XSS escaping |
+| Testing | **Vitest + Testing Library + jsdom (frontend)** | API-client mapping, app-flow, onboarding and verdict-contract tests incl. XSS escaping |
 
 ---
 
@@ -269,22 +308,34 @@ module scores deterministically from stored evidence weights.
 │   └── requirements.txt           # Pinned backend dependencies
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx                # Scan / result / history views
+│   │   ├── App.tsx                # Shell, state, routing, header and footer
 │   │   ├── main.tsx               # React entry point
-│   │   ├── styles.css             # Full UI styling
-│   │   ├── lucide.d.ts            # Icon type shim
+│   │   ├── components/
+│   │   │   ├── Onboarding.tsx     # Name + who you are protecting
+│   │   │   ├── ScanView.tsx       # Hero, input tabs, detector card
+│   │   │   ├── ResultView.tsx     # Verdict-first result, Simple/Expert toggle
+│   │   │   ├── HistoryView.tsx    # Past scans, delete flow
+│   │   │   ├── Buddy.tsx          # 3D stage, lazy loading, SVG fallback
+│   │   │   ├── BuddyScene.tsx     # The three.js character (one canvas)
+│   │   │   ├── ScanSpectacle.tsx  # Canvas 2D shield assembly + crack
+│   │   │   └── ShareCard.tsx      # 1080x1350 verdict card, client-side export
+│   │   ├── lib/
+│   │   │   ├── api.ts             # Backend client, mapping, demo fallback
+│   │   │   ├── api.test.ts        # Client mapping + error-shape tests
+│   │   │   └── i18n.ts            # EN/HI copy, verdict words, signal labels
+│   │   ├── styles/
+│   │   │   └── app.css            # Design tokens, themes, layout, motion
 │   │   ├── vite-env.d.ts          # Vite env typings (VITE_API_BASE)
-│   │   ├── App.test.tsx           # App-flow tests (incl. XSS escaping check)
-│   │   └── lib/
-│   │       ├── api.ts             # Backend client, mapping, demo fallback
-│   │       └── api.test.ts        # Client mapping + error-shape tests
+│   │   └── App.test.tsx           # App-flow tests (incl. XSS escaping check)
 │   ├── index.html                 # App shell + metadata
 │   ├── package.json               # Scripts: dev / build / test / preview
 │   ├── vite.config.ts             # React plugin + jsdom test setup
 │   └── tsconfig.json              # Strict type-checking (runs in build)
 ├── docs/
 │   ├── API.md                     # Full endpoint + error-code reference
-│   └── ASSUMPTIONS.md             # Reversible stack/scope decisions log
+│   ├── ASSUMPTIONS.md             # Reversible stack/scope decisions log
+│   ├── UI-REDESIGN.md             # What changed in the UI pass, and why
+│   └── screenshots/               # Production-build captures used above
 ├── .env.example                   # Safe placeholder configuration template
 └── README.md                      # This file
 ```
