@@ -1,6 +1,6 @@
 """Train v2: expand dataset with real-life + hypothetical cases, retrain TF-IDF+LR."""
 import sys
-sys.path.insert(0, r'C:\Users\mayank\OneDrive\Documents\Desktop\scam sheild Ai\backend')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import shutil
 from pathlib import Path

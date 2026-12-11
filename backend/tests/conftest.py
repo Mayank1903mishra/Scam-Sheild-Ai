@@ -7,7 +7,13 @@ from httpx import AsyncClient, ASGITransport
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.main import app
+from app.db.session import init_db
 from app.ratelimit import limiter
+
+# The app creates its tables in the lifespan startup hook, which never runs
+# under ASGITransport. Create them once up front so fixtures and API tests
+# work on a fresh clone (the sqlite file itself is git-ignored).
+init_db()
 
 
 @pytest_asyncio.fixture

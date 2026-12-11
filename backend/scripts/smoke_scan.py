@@ -1,3 +1,12 @@
+"""Manual smoke run: score one scam and one legitimate message and print why.
+
+Usage: python scripts/smoke_scan.py
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from app.services.input_manager import analyze_input
 
 # Test scam

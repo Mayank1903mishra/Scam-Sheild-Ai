@@ -46,8 +46,9 @@ its work — every point traced back to a named, human-readable receipt.
 [Roadmap](#roadmap) ·
 [Contributing](#contributing)
 
-> **Status:** working local MVP under active development. Backend (247 tests) and
-> frontend (23 tests) suites pass and the production build succeeds.
+> **Status:** working local MVP under active development. Backend (250 tests) and
+> frontend (23 tests) suites pass, the production build succeeds, and CI runs both
+> halves on every push.
 
 </div>
 
@@ -304,7 +305,13 @@ module scores deterministically from stored evidence weights.
 │   │       ├── image_validator.py # Content sniffing, limits, EXIF-free sanitize
 │   │       ├── ocr.py             # Local Tesseract runner (temp file deleted)
 │   │       └── intel/             # External adapters: base, i4c, safebrowsing
-│   ├── tests/                     # 11 pytest modules (API, DB, upload, intel…)
+│   ├── scripts/                   # Operational + training helpers (see scripts/README.md)
+│   │   ├── check_db.py            # Tables and columns in the local database
+│   │   ├── dump_db.py             # Row dump for debugging
+│   │   ├── smoke_scan.py          # Manual scan of one scam + one safe message
+│   │   └── train_*.py             # Offline ML retraining (needs pandas)
+│   ├── ml_model.joblib            # Shipped classifier weights (loaded by the app)
+│   ├── tests/                     # 10 pytest modules (API, DB, upload, intel…)
 │   └── requirements.txt           # Pinned backend dependencies
 ├── frontend/
 │   ├── src/
@@ -336,6 +343,8 @@ module scores deterministically from stored evidence weights.
 │   ├── ASSUMPTIONS.md             # Reversible stack/scope decisions log
 │   ├── UI-REDESIGN.md             # What changed in the UI pass, and why
 │   └── screenshots/               # Production-build captures used above
+├── .github/workflows/             # CI: backend pytest + frontend test/build
+├── .editorconfig                  # Shared editor defaults
 ├── .env.example                   # Safe placeholder configuration template
 └── README.md                      # This file
 ```
@@ -523,17 +532,23 @@ curl.exe -s -X POST http://127.0.0.1:8000/api/v1/scans/upload -F "file=@screensh
 ```bash
 # Backend: 10 pytest modules (API, DB, upload, privacy, intel, config, edge cases)
 cd backend
-.\.venv\Scripts\python -m pytest tests/ -q        # Windows
-python -m pytest tests/ -q                        # Linux/macOS
+.\.venv\Scripts\python -m pytest -q        # Windows
+python -m pytest -q                        # Linux/macOS
 
 # Frontend: 2 vitest suites, then typecheck + production build
 cd frontend
 npm test
 npm run build
+
+# Helpers (optional)
+cd backend
+python scripts/check_db.py      # inspect the local sqlite tables
+python scripts/smoke_scan.py    # score one scam and one legitimate message
 ```
 
-Latest reverified results: **backend 247 passed · frontend 21 passed · production
-build successful.** Suites cover the score invariant
+Latest reverified results: **backend 250 passed · frontend 23 passed · production
+build successful**, and `.github/workflows/` runs the same commands on every push
+(Python 3.12 + Tesseract for the back end, Node 22 for the front end). Suites cover the score invariant
 (`risk_score == min(100, max(0, Σ evidence weights))`), PII masking before
 persistence, upload rejection paths, rate-limit isolation, intel fail-open
 behaviour, API-client mapping, full app flows, and an XSS escaping check

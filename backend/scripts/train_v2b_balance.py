@@ -1,6 +1,6 @@
 """v2b: balance legit + thin categories, retrain final model."""
 import sys
-sys.path.insert(0, r'C:\Users\mayank\OneDrive\Documents\Desktop\scam sheild Ai\backend')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import shutil
 from pathlib import Path
 import pandas as pd, numpy as np, joblib

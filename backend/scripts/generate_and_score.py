@@ -1,6 +1,7 @@
 """Generate larger synthetic dataset, score with rule engine, train ML model."""
 import sys
-sys.path.insert(0, r'C:\Users\mayank\OneDrive\Documents\Desktop\scam sheild Ai\backend')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import json
 import random
