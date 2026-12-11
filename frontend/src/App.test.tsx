@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import Onboarding from "./components/Onboarding";
+import { makeTr } from "./lib/i18n";
 
 const DISCLAIMER =
   "Risk indicators are not proof of fraud. Legitimate opportunities may be flagged (false positive).";
@@ -102,6 +104,9 @@ describe("scan flow", () => {
       text: "please send the otp now to confirm your account",
     });
 
+    // The receipts now live behind the Simple/Expert toggle.
+    fireEvent.click(screen.getByRole("tab", { name: /expert/i }));
+
     // Safety text that used to be dropped now reaches the UI.
     expect(screen.getByText(/not a probability/)).toBeTruthy();
     expect(
@@ -158,6 +163,35 @@ describe("scan flow", () => {
         fetchMock.mock.calls.some(([url]) => String(url).endsWith("/feedback")),
       ).toBe(true),
     );
+  });
+});
+
+describe("onboarding", () => {
+  it("asks for a name and who you are protecting — no age or gender", () => {
+    const onDone = vi.fn();
+    render(<Onboarding lang="en" tr={makeTr("en")} onToggleLang={() => {}} onDone={onDone} />);
+
+    expect(screen.queryByLabelText(/age/i)).toBeNull();
+    expect(screen.queryByText(/^gender$/i)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/call you/i), { target: { value: "Aarav" } });
+    fireEvent.click(screen.getByRole("button", { name: /my parents/i }));
+    fireEvent.click(screen.getByRole("button", { name: /start checking/i }));
+
+    expect(onDone).toHaveBeenCalledWith({ name: "Aarav", protects: "parents" });
+  });
+});
+
+describe("verdict-first result", () => {
+  it("leads with the three-word verdict and keeps the receipts one tap away", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(fakeResponse(backendScan)));
+    render(<App />);
+    await submitText("please send the otp now to confirm your account");
+
+    expect(await screen.findByRole("heading", { name: "Verify first." })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /simple/i })).toBeTruthy();
+    // Expert-only detail (module breakdown, entities) stays behind the toggle.
+    expect(screen.queryByText(/module breakdown/i)).toBeNull();
   });
 });
 
